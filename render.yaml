@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: acris-scraper
+    runtime: docker
+    plan: free
+    healthCheckPath: /

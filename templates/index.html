@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ACRIS Co-op Scraper</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a365d;
+      color: #fff;
+      padding: 20px 32px;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 700; letter-spacing: .3px; }
+    header p  { font-size: .85rem; opacity: .75; margin-top: 4px; }
+
+    main {
+      max-width: 560px;
+      margin: 48px auto;
+      padding: 0 16px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.1);
+      padding: 32px;
+    }
+
+    .card h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-bottom: 24px;
+      color: #2d3748;
+    }
+
+    .field { margin-bottom: 18px; }
+    .field label {
+      display: block;
+      font-size: .82rem;
+      font-weight: 600;
+      color: #4a5568;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    .field input,
+    .field select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid #cbd5e0;
+      border-radius: 6px;
+      font-size: .95rem;
+      color: #1a202c;
+      background: #fff;
+      transition: border-color .15s;
+    }
+    .field input:focus,
+    .field select:focus {
+      outline: none;
+      border-color: #3182ce;
+      box-shadow: 0 0 0 3px rgba(49,130,206,.15);
+    }
+
+    .hint {
+      font-size: .78rem;
+      color: #718096;
+      margin-top: 4px;
+    }
+
+    .btn {
+      display: block;
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s, opacity .15s;
+    }
+    .btn-primary {
+      background: #2b6cb0;
+      color: #fff;
+      margin-top: 8px;
+    }
+    .btn-primary:hover  { background: #2c5282; }
+    .btn-primary:active { background: #1a365d; }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
+
+    .btn-download {
+      background: #276749;
+      color: #fff;
+      text-decoration: none;
+      display: none;
+      text-align: center;
+      margin-top: 16px;
+    }
+    .btn-download:hover { background: #22543d; }
+    .btn-download.visible { display: block; }
+
+    /* ── Progress ── */
+    #progress-section { display: none; margin-top: 28px; }
+    #progress-section.visible { display: block; }
+
+    .progress-card {
+      background: #ebf8ff;
+      border: 1.5px solid #bee3f8;
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 44px; height: 44px;
+      border: 4px solid #bee3f8;
+      border-top-color: #2b6cb0;
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .status-text {
+      font-weight: 600;
+      color: #2c5282;
+      font-size: .95rem;
+    }
+    .status-sub {
+      font-size: .82rem;
+      color: #4a5568;
+      margin-top: 6px;
+    }
+
+    /* ── Error ── */
+    .error-card {
+      background: #fff5f5;
+      border: 1.5px solid #fed7d7;
+      border-radius: 8px;
+      padding: 20px;
+      display: none;
+      margin-top: 20px;
+    }
+    .error-card.visible { display: block; }
+    .error-card strong { color: #c53030; }
+    .error-card p { font-size: .88rem; color: #742a2a; margin-top: 6px; }
+
+    .try-again {
+      background: none;
+      border: none;
+      color: #2b6cb0;
+      font-size: .88rem;
+      cursor: pointer;
+      text-decoration: underline;
+      margin-top: 12px;
+      padding: 0;
+    }
+
+    /* ── Success ── */
+    .success-card {
+      background: #f0fff4;
+      border: 1.5px solid #c6f6d5;
+      border-radius: 8px;
+      padding: 20px;
+      display: none;
+      margin-top: 20px;
+      text-align: center;
+    }
+    .success-card.visible { display: block; }
+    .success-card strong { color: #276749; font-size: 1rem; }
+    .success-card p { font-size: .85rem; color: #22543d; margin-top: 4px; }
+
+    footer {
+      text-align: center;
+      font-size: .78rem;
+      color: #a0aec0;
+      margin: 40px 0 24px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>ACRIS Co-op Scraper</h1>
+  <p>Extract co-op sales data from NYC ACRIS records — no installation required</p>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Enter Parcel Details</h2>
+
+    <form id="scrape-form">
+      <div class="field">
+        <label for="borough">Borough</label>
+        <select id="borough" name="borough" required>
+          <option value="">— Select borough —</option>
+          <option value="MANHATTAN">Manhattan</option>
+          <option value="BRONX">Bronx</option>
+          <option value="BROOKLYN">Brooklyn</option>
+          <option value="QUEENS">Queens</option>
+          <option value="STATEN ISLAND">Staten Island</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="block">Block</label>
+        <input id="block" name="block" type="text" inputmode="numeric"
+               placeholder="e.g. 1351" required />
+      </div>
+
+      <div class="field">
+        <label for="lot">Lot</label>
+        <input id="lot" name="lot" type="text" inputmode="numeric"
+               placeholder="e.g. 1" required />
+      </div>
+
+      <div class="field">
+        <label for="shares2">Shares 2 (your number)</label>
+        <input id="shares2" name="shares2" type="text" inputmode="decimal"
+               placeholder="e.g. 550" required />
+        <div class="hint">Used to calculate Final Price = PPS × Shares 2</div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="submit-btn">
+        Start Scrape
+      </button>
+    </form>
+  </div>
+
+  <!-- Progress -->
+  <div id="progress-section">
+    <div class="progress-card">
+      <div class="spinner"></div>
+      <div class="status-text">Scraping ACRIS…</div>
+      <div class="status-sub" id="elapsed-text">Elapsed: 0s — this typically takes 2–5 minutes</div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div class="error-card" id="error-card">
+    <strong>Something went wrong</strong>
+    <p id="error-msg"></p>
+    <button class="try-again" onclick="reset()">Try again</button>
+  </div>
+
+  <!-- Success -->
+  <div class="success-card" id="success-card">
+    <strong id="success-msg">Done!</strong>
+    <p id="success-sub"></p>
+    <a class="btn btn-download visible" id="download-btn" href="#">
+      Download Excel File
+    </a>
+    <br>
+    <button class="try-again" onclick="reset()">Run another search</button>
+  </div>
+
+</main>
+
+<footer>Data sourced from NYC ACRIS — nyc.gov</footer>
+
+<script>
+  let pollInterval = null;
+  let elapsedInterval = null;
+  let currentJobId = null;
+  let startTime = null;
+
+  const form        = document.getElementById('scrape-form');
+  const submitBtn   = document.getElementById('submit-btn');
+  const progressSec = document.getElementById('progress-section');
+  const errorCard   = document.getElementById('error-card');
+  const errorMsg    = document.getElementById('error-msg');
+  const successCard = document.getElementById('success-card');
+  const successMsg  = document.getElementById('success-msg');
+  const successSub  = document.getElementById('success-sub');
+  const downloadBtn = document.getElementById('download-btn');
+  const elapsedText = document.getElementById('elapsed-text');
+
+  function reset() {
+    clearInterval(pollInterval);
+    clearInterval(elapsedInterval);
+    currentJobId = null;
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Start Scrape';
+    progressSec.classList.remove('visible');
+    errorCard.classList.remove('visible');
+    successCard.classList.remove('visible');
+  }
+
+  function showProgress() {
+    progressSec.classList.add('visible');
+    startTime = Date.now();
+    elapsedInterval = setInterval(() => {
+      const secs = Math.floor((Date.now() - startTime) / 1000);
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      const label = m > 0 ? `${m}m ${s}s` : `${s}s`;
+      elapsedText.textContent = `Elapsed: ${label} — this typically takes 2–5 minutes`;
+    }, 1000);
+  }
+
+  function showError(msg) {
+    clearInterval(pollInterval);
+    clearInterval(elapsedInterval);
+    progressSec.classList.remove('visible');
+    errorMsg.textContent = msg;
+    errorCard.classList.add('visible');
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Start Scrape';
+  }
+
+  function showSuccess(jobId, rowCount) {
+    clearInterval(pollInterval);
+    clearInterval(elapsedInterval);
+    progressSec.classList.remove('visible');
+    const secs = Math.floor((Date.now() - startTime) / 1000);
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    const timeLabel = m > 0 ? `${m}m ${s}s` : `${s}s`;
+    successMsg.textContent = `Done! Found ${rowCount} qualifying unit${rowCount !== 1 ? 's' : ''}.`;
+    successSub.textContent  = `Completed in ${timeLabel}.`;
+    downloadBtn.href = `/download/${jobId}`;
+    successCard.classList.add('visible');
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Start Scrape';
+  }
+
+  function pollStatus(jobId) {
+    pollInterval = setInterval(async () => {
+      try {
+        const res  = await fetch(`/status/${jobId}`);
+        const data = await res.json();
+
+        if (data.status === 'done') {
+          showSuccess(jobId, data.row_count);
+        } else if (data.status === 'error') {
+          showError(data.error || 'An unknown error occurred.');
+        }
+        // still "running" → keep polling
+      } catch (err) {
+        showError('Lost connection to server. Please try again.');
+      }
+    }, 3000);
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    reset();
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Starting…';
+
+    const body = new FormData(form);
+
+    let res, data;
+    try {
+      res  = await fetch('/scrape', { method: 'POST', body });
+      data = await res.json();
+    } catch (err) {
+      showError('Could not reach the server. Please try again.');
+      return;
+    }
+
+    if (!res.ok || data.error) {
+      showError(data.error || 'Failed to start scrape.');
+      return;
+    }
+
+    currentJobId = data.job_id;
+    showProgress();
+    pollStatus(currentJobId);
+  });
+</script>
+</body>
+</html>
